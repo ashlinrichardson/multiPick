@@ -3,6 +3,7 @@
 #include "pthread.h"
 #include "time.h"
 #include "vec3d.h"
+#include "sbs.h"
 #define MYFONT GLUT_BITMAP_HELVETICA_12
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,9 +38,7 @@ void renderBitmapString(float x, float y, void *font, char *string){
 }
 
 //http://www.codeproject.com/Articles/80923/The-OpenGL-and-GLUT-A-Powerful-Graphics-Library-an
-void setOrthographicProjection(){
-  int h = WINDOWY;
-  int w = WINDOWX;
+void setOrthographicProjectionWH(int w, int h){
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
   glLoadIdentity();
@@ -49,23 +48,31 @@ void setOrthographicProjection(){
   glMatrixMode(GL_MODELVIEW);
 }
 
+void setOrthographicProjection(){
+  setOrthographicProjectionWH(WINDOWX, WINDOWY);
+}
+
 void resetPerspectiveProjection(){
   glMatrixMode(GL_PROJECTION);
   glPopMatrix();
   glMatrixMode(GL_MODELVIEW);
 }
 
-void drawText(){
+void drawTextWH(int w, int h){
   glColor3f(0.0f,1.0f,0.0f);
-  setOrthographicProjection();
+  setOrthographicProjectionWH(w, h);
   glPushMatrix();
   glLoadIdentity();
   int lightingState = glIsEnabled(GL_LIGHTING);
   glDisable(GL_LIGHTING);
-  renderBitmapString(3,WINDOWY-3,(void *)MYFONT,console_string);
+  renderBitmapString(3,h-3,(void *)MYFONT,console_string);
   if(lightingState) glEnable(GL_LIGHTING);
   glPopMatrix();
   resetPerspectiveProjection();
+}
+
+void drawText(){
+  drawTextWH(WINDOWX, WINDOWY);
 }
 
 float a1, a2, a3;
@@ -146,6 +153,13 @@ void drawAxes(void){
 
 /* Callback function for drawing */
 void display(void){
+  if(sbsEnabled){ // side-by-side stereo for XR glasses (sbs.h)
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    sbsDisplay(drawAxes, drawTextWH);
+    glutSwapBuffers();
+    renderflag = false;
+    return;
+  }
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   drawAxes();
   //glutSwapBuffers();//Flush();
@@ -204,6 +218,7 @@ void keyboard(unsigned char key, int x, int y){
     // Enter
     case 13 :
     //printf( "%d Pressed RETURN\n",(char)key);
+    sbsCommand(console_string); // stereo commands, e.g. "stereo" (sbs.h)
     console_string[0]='\0';
     console_position=0;
     display();
@@ -299,6 +314,10 @@ int main(int argc, char *argv[]){
   // zprInit();
   zprSelectionFunc(drawAxes); /* Selection mode draw function */
   zprPickFunc(pick); /* Pick event client callback */
+
+  /* Side-by-side stereo for XR glasses: automatic if glasses in 3D mode are
+     connected (macOS); otherwise everything runs exactly as before. */
+  sbsInit(argc, argv);
 
   /* Initialise OpenGL */
 

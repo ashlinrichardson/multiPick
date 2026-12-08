@@ -34,6 +34,8 @@ double _zFar;
 
 std::set<GLint> myPickNames;
 
+int zprStereo = 0; /* side-by-side stereo: see sbs.h */
+
 double _matrix[16];
 double _matrixInverse[16];
 
@@ -66,9 +68,21 @@ void zprInit(){
   glutMotionFunc(zprMotion);
 }
 
+void zprApplyReshape(){
+  zprReshape(glutGet(GLUT_WINDOW_WIDTH), glutGet(GLUT_WINDOW_HEIGHT));
+}
+
+/* stereo: mouse x spans both eye views; map it onto one eye's view */
+static void zprStereoMouse(int * x){
+  if(!zprStereo) return;
+  *x = *x / 2;
+  glViewport(0, 0, glutGet(GLUT_WINDOW_WIDTH) / 2, glutGet(GLUT_WINDOW_HEIGHT));
+}
+
 void zprReshape(int w,int h){
   //callback triggered by fetching active GLUT window ID
   GLfloat ratio; // http://faculty.ycp.edu/~dbabcock/cs370/labs/lab07.html
+  if(zprStereo && w > 1) w = w / 2; // stereo: projection for one eye's half
   glViewport(0,0,w,h); // select new screen extents
   glMatrixMode(GL_PROJECTION); // select projection matrix
   glLoadIdentity();
@@ -96,6 +110,7 @@ void zprReshape(int w,int h){
 
 static void zprMouse(int button, int state, int x, int y){
   GLint viewport[4];
+  zprStereoMouse(&x);
 
   /* Do picking */
   if (state==GLUT_DOWN && button==GLUT_LEFT_BUTTON){
@@ -129,6 +144,7 @@ static void zprMouse(int button, int state, int x, int y){
 
 static void zprMotion(int x, int y){
   bool changed = false;
+  zprStereoMouse(&x);
 
   const int dx = x - _mouseX;
   const int dy = y - _mouseY;
